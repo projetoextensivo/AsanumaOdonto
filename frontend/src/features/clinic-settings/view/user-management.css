@@ -89,6 +89,11 @@
   background: #eaf3fc;
 }
 
+.user-role.dentist {
+  color: #28745c;
+  background: #e9f6f1;
+}
+
 .user-status {
   display: inline-flex;
   align-items: center;

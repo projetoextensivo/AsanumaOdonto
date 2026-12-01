@@ -13,15 +13,18 @@ import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class ClinicRepository {
     private final JdbcTemplate jdbc;
     private final boolean mysql;
+    private final boolean demoMode;
 
-    public ClinicRepository(JdbcTemplate jdbc) {
+    public ClinicRepository(JdbcTemplate jdbc, @Value("${clinic.demo:false}") boolean demoMode) {
         this.jdbc = jdbc;
+        this.demoMode = demoMode;
         this.mysql = Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection ->
                 connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT).contains("mysql")));
     }
@@ -116,7 +119,10 @@ public class ClinicRepository {
     }
 
     private List<String> activeDentists() {
-        return jdbc.query("SELECT name FROM employees WHERE role='Dentista' AND active=TRUE ORDER BY name",
+        if (demoMode)
+            return jdbc.query("SELECT name FROM employees WHERE role='Dentista' AND active=TRUE ORDER BY name",
+                    (rs, row) -> rs.getString(1));
+        return jdbc.query("SELECT name FROM clinic_users WHERE role='Dentista' AND active=TRUE ORDER BY name,email",
                 (rs, row) -> rs.getString(1));
     }
 
@@ -158,10 +164,72 @@ public class ClinicRepository {
         return list(kind).stream().filter(item -> id.equals(item.get("id"))).findFirst().orElse(null);
     }
 
-    private void ensureDentist(String name) {
+    private String ensureDentist(String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Dentist name is required");
+        if (!demoMode) {
+            var dentistUsers = jdbc.query("SELECT email,active FROM clinic_users WHERE name=? AND role='Dentista'",
+                    (rs, row) -> {
+                        Map<String, Object> user = new HashMap<>();
+                        user.put("email", rs.getString("email"));
+                        user.put("active", rs.getBoolean("active"));
+                        return user;
+                    }, name);
+            if (!dentistUsers.isEmpty()) {
+                Map<String, Object> dentist = dentistUsers.get(0);
+                return ensureDentistEmployee(name, dentist.get("email").toString(), Boolean.TRUE.equals(dentist.get("active")));
+            }
+        }
+        var existing = jdbc.query("SELECT id FROM employees WHERE name=?", (rs, row) -> rs.getString(1), name);
+        if (!existing.isEmpty()) return existing.get(0);
+        String employeeId = idFor("employee", name);
         upsert("employees", new String[] { "id", "name", "email", "role", "active" }, "id",
-                idFor("employee", name), name, null, "Dentista", true);
+                employeeId, name, null, "Dentista", true);
+        return employeeId;
+    }
+
+    private String ensureDentistEmployee(String name, String email, boolean active) {
+        var byEmail = jdbc.query("SELECT id FROM employees WHERE email=?", (rs, row) -> rs.getString(1), email);
+        if (!byEmail.isEmpty()) {
+            String id = byEmail.get(0);
+            jdbc.update("UPDATE employees SET name=?,role='Dentista',active=? WHERE id=?", name, active, id);
+            return id;
+        }
+        var byName = jdbc.query("SELECT id,email FROM employees WHERE name=?",
+                (rs, row) -> Map.of("id", rs.getString("id"), "email", Objects.toString(rs.getString("email"), "")), name);
+        if (!byName.isEmpty()) {
+            Map<String, String> employee = byName.get(0);
+            if (!employee.get("email").isEmpty() && !employee.get("email").equalsIgnoreCase(email))
+                throw new IllegalStateException("Já existe outro dentista cadastrado com esse nome.");
+            String id = employee.get("id");
+            jdbc.update("UPDATE employees SET email=?,role='Dentista',active=? WHERE id=?", email, active, id);
+            return id;
+        }
+        String id = idFor("employee", name);
+        upsert("employees", new String[] { "id", "name", "email", "role", "active" }, "id",
+                id, name, email, "Dentista", active);
+        return id;
+    }
+
+    private void syncDentistUser(Map<String, Object> user, String previousEmail) {
+        String email = Objects.toString(user.get("email"), "");
+        String name = Objects.toString(user.get("name"), "");
+        if ("Dentista".equals(user.get("role"))) {
+            if (previousEmail != null && !previousEmail.isBlank() && !previousEmail.equalsIgnoreCase(email)) {
+                var previous = jdbc.query("SELECT id FROM employees WHERE email=? AND role='Dentista'",
+                        (rs, row) -> rs.getString(1), previousEmail);
+                if (!previous.isEmpty()) {
+                    jdbc.update("UPDATE employees SET name=?,email=?,active=? WHERE id=?", name, email,
+                            Boolean.TRUE.equals(user.getOrDefault("active", true)), previous.get(0));
+                    return;
+                }
+            }
+            ensureDentistEmployee(name, email, Boolean.TRUE.equals(user.getOrDefault("active", true)));
+            return;
+        }
+        if (previousEmail != null && !previousEmail.isBlank())
+            jdbc.update("UPDATE employees SET active=FALSE WHERE email=? AND role='Dentista'", previousEmail);
+        if (!email.isBlank() && !email.equalsIgnoreCase(Objects.toString(previousEmail, "")))
+            jdbc.update("UPDATE employees SET active=FALSE WHERE email=? AND role='Dentista'", email);
     }
 
     private void saveSettings(Map<String, Object> item) {
@@ -170,10 +238,7 @@ public class ClinicRepository {
                 item.getOrDefault("email", ""), item.getOrDefault("address", ""),
                 LocalTime.parse(item.get("openTime").toString()), LocalTime.parse(item.get("closeTime").toString()),
                 Boolean.TRUE.equals(item.get("demo")));
-        @SuppressWarnings("unchecked")
-        List<String> dentists = (List<String>) item.getOrDefault("dentists", List.of());
-        jdbc.update("UPDATE employees SET active=FALSE WHERE role='Dentista'");
-        for (String dentist : dentists) ensureDentist(dentist);
+        // Dentist accounts are the source of truth for the selectable dentist list.
     }
 
     private void savePatient(Map<String, Object> item) {
@@ -199,10 +264,10 @@ public class ClinicRepository {
 
     private void saveAppointment(Map<String, Object> item) {
         String dentist = Objects.toString(item.get("dentist"), "");
-        ensureDentist(dentist);
+        String employeeId = ensureDentist(dentist);
         upsert("appointments", new String[] { "id", "patient_id", "procedure_id", "employee_id", "appointment_date",
                 "appointment_time", "duration", "status", "payment", "price", "discount", "notes" }, "id",
-                item.get("id"), item.get("patientId"), item.get("procedureId"), idFor("employee", dentist),
+                item.get("id"), item.get("patientId"), item.get("procedureId"), employeeId,
                 LocalDate.parse(item.get("date").toString()), LocalTime.parse(item.get("time").toString()),
                 item.get("duration"), item.get("status"), item.get("payment"), item.get("price"),
                 item.getOrDefault("discount", 0), item.getOrDefault("notes", ""));
@@ -296,11 +361,17 @@ public class ClinicRepository {
                 user.get("id"), user.get("email"), user.get("name"), user.get("role"), user.get("password"),
                 user.getOrDefault("active", true), user.getOrDefault("failedLoginAttempts", 0),
                 user.get("lockedUntil") instanceof LocalDateTime value ? Timestamp.valueOf(value) : null);
+        syncDentistUser(user, null);
     }
 
     public void updateUser(Map<String, Object> user) {
+        updateUser(user, Objects.toString(user.get("email"), ""));
+    }
+
+    public void updateUser(Map<String, Object> user, String previousEmail) {
         jdbc.update("UPDATE clinic_users SET name=?,email=?,role=?,password=?,active=? WHERE id=?", user.get("name"),
                 user.get("email"), user.get("role"), user.get("password"), user.getOrDefault("active", true), user.get("id"));
+        syncDentistUser(user, previousEmail);
     }
 
     public void recordFailedLogin(String id, int attempts, LocalDateTime lockedUntil) {
@@ -313,6 +384,9 @@ public class ClinicRepository {
     }
 
     public void deleteUser(String id) {
+        var rows = jdbc.query("SELECT email FROM clinic_users WHERE id=?", (rs, row) -> rs.getString(1), id);
+        if (!rows.isEmpty())
+            jdbc.update("UPDATE employees SET active=FALSE WHERE email=? AND role='Dentista'", rows.get(0));
         jdbc.update("DELETE FROM clinic_users WHERE id=?", id);
     }
 }

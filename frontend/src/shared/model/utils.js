@@ -9,3 +9,5 @@ export const addDays = (value, days) => { const date = typeof value === 'string'
 export const mondayOf = value => { const date = typeof value === 'string' ? parseDate(value) : new Date(value); return addDays(date, -((date.getDay() + 6) % 7)); };
 
 export const isAdmin = user => user?.role === 'Administrador';
+export const isDentist = user => user?.role === 'Dentista';
+export const canAccessRecords = user => isAdmin(user) || isDentist(user);

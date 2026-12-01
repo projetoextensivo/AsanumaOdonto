@@ -44,7 +44,15 @@ Senhas são protegidas com BCrypt. Sessões usam cookies `HttpOnly` e `SameSite=
 
 ## Perfis e rotas
 
-A API verifica as permissões no servidor. A administradora acessa dashboard, procedimentos, prontuários, configurações e gestão de usuários. A secretária acessa agenda, pacientes e a própria conta; respostas omitem informações financeiras e prontuários.
+A API verifica as permissões no servidor. Os perfis podem ser administrados pela administradora:
+
+| Perfil | Acesso |
+| --- | --- |
+| Administradora | Dashboard, procedimentos, agenda, pacientes, prontuários, configurações e usuários. |
+| Dentista | Agenda, pacientes e prontuários; pode criar e editar pacientes, consultas e prontuários. Para cancelar uma consulta, altera o status; a exclusão permanece restrita. |
+| Secretária | Agenda, pacientes e a própria conta. Pode criar e editar pacientes e consultas; não acessa prontuários ou informações financeiras. |
+
+O primeiro cadastro público recebe o perfil de administradora em uma base vazia; os seguintes recebem perfil de secretária. Dentistas são contas criadas pela administradora em **Configurações → Usuários**. Os nomes ativos dessas contas alimentam a lista de dentistas da agenda; a lista não é mantida como dado mockado separado.
 
 | Recurso | Endpoints principais | Acesso |
 | --- | --- | --- |
@@ -53,8 +61,9 @@ A API verifica as permissões no servidor. A administradora acessa dashboard, pr
 | Dados iniciais | `GET /bootstrap` | Sessão autenticada. |
 | Usuários | `/users`, `/users/{id}`, `/users/{id}/unlock` | Administradora. |
 | Pacientes | `/patients` | Sessão autenticada; remoção só pela administradora. |
-| Procedimentos, prontuários e configurações | `/procedures`, `/records`, `/settings` | Administradora. |
-| Agendamentos | `/appointments` | Sessão autenticada. |
+| Procedimentos e configurações | `/procedures`, `/settings` | Administradora. |
+| Prontuários | `/records` | Administradora e dentista; remoção só pela administradora. |
+| Agendamentos | `/appointments` | Sessão autenticada; remoção não disponível para dentistas. |
 
 Após três senhas incorretas, a conta fica bloqueada por cinco minutos. Administradoras podem desbloquear usuários, ativar ou inativar contas e o backend invalida sessões de contas inativas na próxima requisição autenticada.
 

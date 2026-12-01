@@ -29,11 +29,27 @@ public class ClinicService {
         return item;
     }
 
-    public Map<String, Object> visible(String kind, Map<String, Object> item, boolean admin) {
+    private void authorizeRead(String kind, Map<String, Object> user) {
+        if ("procedures".equals(kind)) auth.requireAdmin(user);
+        if ("records".equals(kind)) auth.requireDentistOrAdmin(user);
+    }
+
+    public void requireReadable(String kind, Map<String, Object> user) {
+        authorizeRead(kind, user);
+    }
+
+    private void authorizeDelete(String kind, Map<String, Object> user) {
+        if ("appointments".equals(kind) && auth.dentist(user))
+            throw new ApiException("Dentistas devem alterar o status para Cancelada em vez de excluir a consulta.", 403);
+        if (!"appointments".equals(kind)) auth.requireAdmin(user);
+    }
+
+    public Map<String, Object> visible(String kind, Map<String, Object> item, Map<String, Object> user) {
+        authorizeRead(kind, user);
         var out = new HashMap<>(item);
         if (kind.equals("patients"))
             out.remove("age");
-        if (!admin && kind.equals("appointments")) {
+        if (!auth.admin(user) && kind.equals("appointments")) {
             out.remove("price");
             out.remove("discount");
         }
@@ -42,21 +58,23 @@ public class ClinicService {
 
     public Map<String, Object> bootstrap(Map<String, Object> user) {
         boolean admin = auth.admin(user);
+        boolean clinician = admin || auth.dentist(user);
         var result = new HashMap<String, Object>();
         result.put("user", auth.publicUser(user));
         result.put("settings", settings());
-        result.put("patients", repo.list("patients").stream().map(p -> visible("patients", p, admin)).toList());
+        result.put("patients", repo.list("patients").stream().map(p -> visible("patients", p, user)).toList());
         result.put("procedures", admin ? repo.list("procedures") : List.of());
         result.put("appointmentOptions", repo.list("procedures").stream()
                 .map(p -> Map.of("id", p.get("id"), "name", p.get("name"), "duration", p.get("duration"))).toList());
         result.put("appointments",
-                repo.list("appointments").stream().map(a -> visible("appointments", a, admin)).toList());
-        result.put("records", admin ? repo.list("records") : List.of());
+                repo.list("appointments").stream().map(a -> visible("appointments", a, user)).toList());
+        result.put("records", clinician ? repo.list("records") : List.of());
         return result;
     }
 
-    public List<Map<String, Object>> list(String kind, boolean admin) {
-        return repo.list(kind).stream().map(item -> visible(kind, item, admin)).toList();
+    public List<Map<String, Object>> list(String kind, Map<String, Object> user) {
+        authorizeRead(kind, user);
+        return repo.list(kind).stream().map(item -> visible(kind, item, user)).toList();
     }
 
     private double number(Map<String, Object> b, String key) {
@@ -109,6 +127,7 @@ public class ClinicService {
     @Transactional
     public synchronized Map<String, Object> save(String kind, String id, Map<String, Object> b,
             Map<String, Object> user) {
+        authorizeRead(kind, user);
         var old = id == null ? null : required(kind, id);
         var out = new HashMap<String, Object>();
         out.put("id", id == null ? UUID.randomUUID().toString() : id);
@@ -151,12 +170,17 @@ public class ClinicService {
                 int duration = ((Number) procedure.get("duration")).intValue();
                 var cfg = settings();
                 need(day.getDayOfWeek() != DayOfWeek.SUNDAY, "A clínica não atende aos domingos.");
-                need(((List<?>) cfg.get("dentists")).contains(text(b, "dentist")), "Selecione um dentista.");
+                boolean dentistAvailable = ((List<?>) cfg.get("dentists")).contains(text(b, "dentist"));
+                boolean preservingExistingDentist = old != null && Objects.equals(old.get("dentist"), text(b, "dentist"));
+                need(dentistAvailable || preservingExistingDentist, "Selecione um dentista ativo.");
                 need(!start.isBefore(time(text(cfg, "openTime")))
                         && start.toSecondOfDay() + duration * 60 <= time(text(cfg, "closeTime")).toSecondOfDay(),
                         "Escolha um horário dentro do expediente da clínica.");
                 need(List.of("Confirmada", "Aguardando", "Em atendimento", "Concluída", "Cancelada")
                         .contains(text(b, "status")), "Status inválido.");
+                if (auth.dentist(user))
+                    need(Objects.equals(text(b, "dentist"), user.get("name")),
+                            "Dentistas podem agendar somente em seu próprio nome.");
                 if (!"Cancelada".equals(b.get("status")))
                     for (var a : repo.list("appointments")) {
                         if (Objects.equals(a.get("id"), id) || !Objects.equals(a.get("date"), b.get("date"))
@@ -184,7 +208,7 @@ public class ClinicService {
                 out.put("discount", discount);
             }
             case "records" -> {
-                auth.requireAdmin(user);
+                auth.requireDentistOrAdmin(user);
                 required("patients", text(b, "patientId"));
                 date(text(b, "date"));
                 need(!text(b, "title").isEmpty() && !text(b, "notes").isEmpty(), "Preencha título e descrição.");
@@ -198,14 +222,13 @@ public class ClinicService {
             }
             default -> throw new ApiException("Recurso não encontrado.", 404);
         }
-        return visible(kind, repo.save(kind, out), auth.admin(user));
+        return visible(kind, repo.save(kind, out), user);
     }
 
     @Transactional
     public synchronized void delete(String kind, String id, Map<String, Object> user) {
+        authorizeDelete(kind, user);
         required(kind, id);
-        if (!kind.equals("appointments"))
-            auth.requireAdmin(user);
         if (kind.equals("procedures")
                 && repo.list("appointments").stream().anyMatch(a -> id.equals(a.get("procedureId"))))
             throw new ApiException("Este procedimento possui consultas vinculadas.", 409);
@@ -216,7 +239,8 @@ public class ClinicService {
         repo.delete(kind, id);
     }
 
-    public Map<String, Object> saveSettings(Map<String, Object> b) {
+    public Map<String, Object> saveSettings(Map<String, Object> b, Map<String, Object> user) {
+        auth.requireAdmin(user);
         need(!text(b, "clinicName").isEmpty(), "Informe o nome da clínica.");
         need(text(b, "phone").replaceAll("\\D", "").matches("\\d{10,13}"),
                 "Informe um telefone válido com DDD.");

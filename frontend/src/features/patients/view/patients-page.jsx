@@ -2,7 +2,7 @@ import './styles.css';
 import { Plus, SlidersHorizontal, Phone, Mail, Pencil, Trash2, ClipboardList, MessageSquare, X, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { SectionHeading, Button, SearchField, Badge, IconButton, EmptyState } from '@/shared/view';
 import { PatientIdentity, PatientSummary } from './patient-components.jsx';
-import { money, formatDate, isAdmin } from '@/shared/model';
+import { canAccessRecords, money, formatDate, isAdmin } from '@/shared/model';
 import { usePatientsViewModel } from '../viewmodel/usePatientsViewModel.js';
 
 export function PatientsPage({ data, onModal, onNavigate, recordsOnly = false }) {
@@ -49,7 +49,7 @@ export function PatientsPage({ data, onModal, onNavigate, recordsOnly = false })
                                 <td>{formatDate(lastVisit(p.id))}</td>
                                 <td><Badge>{p.status}</Badge></td>
                                 <td><div className="row-actions">
-                                    {isAdmin(data.user) && <IconButton icon={ClipboardList} label={'Abrir prontuário de ' + p.name} onClick={() => onNavigate('prontuarios/' + p.id)} />}
+                                    {canAccessRecords(data.user) && <IconButton icon={ClipboardList} label={'Abrir prontuário de ' + p.name} onClick={() => onNavigate('prontuarios/' + p.id)} />}
                                     {!recordsOnly && <IconButton icon={Pencil} label={'Editar ' + p.name} onClick={() => onModal({ type: 'patient', item: p })} />}
                                 </div></td>
                             </tr>)}</tbody>

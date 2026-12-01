@@ -49,9 +49,10 @@ Esse fluxo usa o servidor de desenvolvimento do Vite e é indicado para desenvol
 | Perfil | Acesso principal |
 | --- | --- |
 | Administradora | Dashboard, agenda, pacientes, procedimentos, prontuários, configurações e usuários. |
-| Secretária | Agenda, cadastro e edição de pacientes, agendamento e conta própria. |
+| Dentista | Agenda, pacientes e prontuários; pode criar e editar pacientes, consultas e prontuários. Para cancelar uma consulta, altera o status; a exclusão permanece restrita. |
+| Secretária | Agenda, cadastro e edição de pacientes, agendamento e conta própria; não acessa prontuários. |
 
-Em **Configurações → Usuários**, a administradora pode criar, editar, ativar ou inativar contas, redefinir senhas e excluir usuários. A lista exibe contas **Ativas**, **Inativas** ou **Bloqueadas** e permite desbloquear uma conta imediatamente. Três senhas incorretas bloqueiam o login por cinco minutos. A última administradora ativa não pode ser removida, desativada ou rebaixada.
+Em **Configurações → Usuários**, a administradora pode criar contas de dentista, secretária ou administradora, editar, ativar ou inativar contas, redefinir senhas e excluir usuários. Os dentistas ativos aparecem como opções nos agendamentos. A lista exibe contas **Ativas**, **Inativas** ou **Bloqueadas** e permite desbloquear uma conta imediatamente. Três senhas incorretas bloqueiam o login por cinco minutos. A última administradora ativa não pode ser removida, desativada ou rebaixada.
 
 Enquanto o sistema está aberto, o frontend consulta a sessão a cada 10 segundos e quando a aba volta a ficar visível. Se a API indicar conta inativa ou bloqueada, a sessão local é encerrada e a interface retorna ao login.
 

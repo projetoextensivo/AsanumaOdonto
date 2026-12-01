@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { errorMessage } from '@/shared/services/api';
 import { checkClinicSession, deleteClinicEntity, loadClinic, logoutClinicUser, saveClinicEntity } from '@/app/services/clinic-service';
-import { isAdmin } from '@/shared/model';
+import { canAccessRecords, isAdmin } from '@/shared/model';
 
 export function useAppViewModel() {
   const [data, setData] = useState(null);
@@ -77,7 +77,8 @@ export function useAppViewModel() {
 
   const navigate = route => { window.location.hash = route; };
   const requestedRoute = path.split('/')[0];
-  const route = data && !isAdmin(data.user) && ['dashboard', 'procedimentos', 'prontuarios'].includes(requestedRoute)
+  const route = data && ((!isAdmin(data.user) && ['dashboard', 'procedimentos'].includes(requestedRoute))
+    || (!canAccessRecords(data.user) && requestedRoute === 'prontuarios'))
     ? 'agenda'
     : requestedRoute;
 
