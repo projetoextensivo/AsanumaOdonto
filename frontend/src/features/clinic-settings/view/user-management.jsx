@@ -1,5 +1,5 @@
 import './user-management.css';
-import { LockKeyhole, Pencil, Plus, ShieldCheck, Trash2, Unlock, UserRound } from 'lucide-react';
+import { LockKeyhole, Pencil, Plus, ShieldCheck, Stethoscope, Trash2, Unlock, UserRound } from 'lucide-react';
 import { Button, EmptyState, ErrorNotice, Field, FormFooter, Loading, Modal } from '@/shared/view';
 import { useUserManagementViewModel } from '../viewmodel/useUserManagementViewModel.js';
 
@@ -8,7 +8,7 @@ function UserForm({ user, busy, error, onSave, onCancel }) {
     <ErrorNotice>{error}</ErrorNotice>
     <Field label="Nome completo" name="name" defaultValue={user?.name} minLength="3" maxLength="150" required autoComplete="name" />
     <Field label="E-mail de acesso" name="email" type="email" defaultValue={user?.email} maxLength="254" required autoComplete="email" />
-    <Field label="Perfil" name="role"><select id="role" name="role" defaultValue={user?.role || 'Secretária'} required><option value="Secretária">Secretária</option><option value="Administrador">Administradora</option></select></Field>
+    <Field label="Perfil" name="role"><select id="role" name="role" defaultValue={user?.role || 'Secretária'} required><option value="Secretária">Secretária</option><option value="Dentista">Dentista</option><option value="Administrador">Administradora</option></select></Field>
     {user?.status === 'Bloqueado' ? <><Field label="Situação da conta" name="status"><input id="status" value="Bloqueado" disabled /></Field><input type="hidden" name="status" value="Ativo" /></> : <Field label="Situação da conta" name="status"><select id="status" name="status" defaultValue={user?.status || 'Ativo'} required><option value="Ativo">Ativo</option><option value="Inativo">Inativo</option></select></Field>}
     <div className="settings-separator" />
     <Field label={user ? 'Nova senha (opcional)' : 'Senha inicial'} name="password" type="password" minLength="8" maxLength="72" required={!user} autoComplete="new-password" placeholder={user ? 'Deixe em branco para manter a senha atual' : 'Pelo menos 8 caracteres'} hint={user ? 'Preencha somente para redefinir a senha.' : 'A senha será armazenada com hash seguro.'} />
@@ -34,7 +34,7 @@ export function UserManagement({ currentUser, onNotify }) {
         <div className="user-table-wrap"><table className="user-table"><thead><tr><th scope="col">Usuário</th><th scope="col">E-mail</th><th scope="col">Perfil</th><th scope="col">Situação</th><th scope="col"><span className="sr-only">Ações</span></th></tr></thead>
           <tbody>{vm.users.map(user => <tr key={user.id}>
             <td><span className="user-name-cell"><span className="user-avatar"><UserRound size={17} /></span><strong>{user.name}</strong>{user.id === currentUser.id && <span className="user-you-label">Você</span>}</span></td>
-            <td>{user.email}</td><td><span className={'user-role ' + (user.role === 'Administrador' ? 'admin' : '')}>{user.role === 'Administrador' && <ShieldCheck size={14} />} {user.role}</span></td>
+            <td>{user.email}</td><td><span className={'user-role ' + (user.role === 'Administrador' ? 'admin' : user.role === 'Dentista' ? 'dentist' : '')}>{user.role === 'Administrador' ? <ShieldCheck size={14} /> : user.role === 'Dentista' ? <Stethoscope size={14} /> : null} {user.role}</span></td>
             <td><span className={'user-status ' + user.status.toLowerCase()}>{user.status === 'Bloqueado' && <LockKeyhole size={14} />} {user.status}</span></td>
             <td><div className="user-actions">{user.id !== currentUser.id && <>
               {user.status === 'Bloqueado' && <button className="user-action unlock" type="button" aria-label={'Desbloquear ' + user.name} title="Desbloquear agora" disabled={vm.busy} onClick={() => vm.unblock(user)}><Unlock size={17} /></button>}

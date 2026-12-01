@@ -1,14 +1,15 @@
 import './appointment-form.css';
 import { Clock } from 'lucide-react';
 import { Field, ErrorNotice, FormFooter, Button, useModalClose } from '@/shared/view';
-import { dateKey, money, isAdmin } from '@/shared/model';
-import { appointmentStatuses, paymentMethods } from '../model/appointment.js';
+import { dateKey, isAdmin, isDentist, money } from '@/shared/model';
+import { appointmentStatuses, needsStatusUpdate, paymentMethods } from '../model/appointment.js';
 import { useAppointmentFormViewModel } from '../viewmodel/useAppointmentFormViewModel.js';
 
 export function AppointmentForm({ appointment, initialDate, initialTime, patients, procedures, settings, user, onSave, onCancel, onDelete }) {
     const { busy, error, submit, procedure, procedureId, setProcedureId } = useAppointmentFormViewModel({ appointment, procedures, onSave, onCancel });
     const requestClose = useModalClose({ confirm: false });
     return <form className="appointment-form" onSubmit={submit}>
+        <ErrorNotice>{appointment && needsStatusUpdate(appointment, dateKey()) ? 'Esta consulta está vencida. Atualize o status para concluída ou cancelada.' : ''}</ErrorNotice>
         <ErrorNotice>{error}</ErrorNotice>
         <div className="form-grid">
             <Field label="Paciente" name="patientId" required>
@@ -51,6 +52,6 @@ export function AppointmentForm({ appointment, initialDate, initialTime, patient
         </div> : <Field label="Observações" name="notes">
             <textarea id="notes" name="notes" rows="2" defaultValue={appointment?.notes} placeholder="Informações adicionais para a consulta" />
         </Field>}
-        <FormFooter onCancel={onCancel} busy={busy} label={appointment ? 'Salvar alterações' : 'Agendar consulta'} extra={appointment && <Button type="button" variant="danger-ghost" className="push-right" onClick={() => requestClose(() => onDelete(appointment))}>Excluir consulta</Button>} />
+        <FormFooter onCancel={onCancel} busy={busy} label={appointment ? 'Salvar alterações' : 'Agendar consulta'} extra={appointment && !isDentist(user) && <Button type="button" variant="danger-ghost" className="push-right" onClick={() => requestClose(() => onDelete(appointment))}>Excluir consulta</Button>} />
     </form>;
 }

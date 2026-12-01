@@ -4,7 +4,8 @@ import { SectionHeading, Button, Badge, EmptyState } from '@/shared/view';
 import { PatientAvatar } from '@/features/patients';
 import { ClinicalTimeline } from './clinical-timeline.jsx';
 import { Odontogram } from '@/widgets/odontogram';
-import { formatDate, money } from '@/shared/model';
+import { dateKey, formatDate, isAdmin, money } from '@/shared/model';
+import { needsStatusUpdate } from '@/features/agenda/model/appointment.js';
 import { useRecordsViewModel } from '../viewmodel/useRecordsViewModel.js';
 
 const tabs = ['Visão geral', 'Odontograma', 'Evoluções', 'Anamnese', 'Exames', 'Documentos'];
@@ -57,10 +58,10 @@ export function RecordsPage({ data, patientId, onModal, onNavigate }) {
                             <h2>Plano de tratamento</h2>
                             <span>{treatment.filter(a => a.status === 'Concluída').length} de {treatment.length} concluídos</span>
                         </div>
-                        {treatment.length ? treatment.map(a => <button className={'treatment-item ' + (a.status === 'Concluída' ? 'complete' : '')} key={a.id} onClick={() => onModal({ type: 'appointment', item: a })}>
-                            <div><strong>{data.procedures.find(p => p.id === a.procedureId)?.name}</strong><small>{formatDate(a.date)} · {money(a.price - a.discount)}</small></div>
+                        {treatment.length ? treatment.map(a => { const overdue = needsStatusUpdate(a, dateKey()); return <button className={'treatment-item ' + (a.status === 'Concluída' ? 'complete' : '') + (overdue ? ' overdue' : '')} key={a.id} onClick={() => onModal({ type: 'appointment', item: a })}>
+                            <div><strong>{data.appointmentOptions.find(p => p.id === a.procedureId)?.name}</strong><small>{formatDate(a.date)}{isAdmin(data.user) ? ' · ' + money(a.price - a.discount) : ''}</small>{overdue && <small className="treatment-overdue-label"><AlertTriangle size={13} />Atualize o status</small>}</div>
                             <Badge>{a.status}</Badge>
-                        </button>) : <EmptyState title="Nenhum tratamento registrado" description="Agende uma consulta para iniciar o acompanhamento." action={<Button variant="outline" onClick={() => onModal({ type: 'appointment', item: undefined })}>Agendar consulta</Button>} />}
+                        </button>; }) : <EmptyState title="Nenhum tratamento registrado" description="Agende uma consulta para iniciar o acompanhamento." action={<Button variant="outline" onClick={() => onModal({ type: 'appointment', item: undefined })}>Agendar consulta</Button>} />}
                     </section>
                 </div>
                 <div className="record-aside">

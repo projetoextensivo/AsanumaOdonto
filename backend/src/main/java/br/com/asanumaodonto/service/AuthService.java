@@ -62,6 +62,15 @@ public class AuthService {
         return "Administrador".equals(u.get("role"));
     }
 
+    public boolean dentist(Map<String, Object> u) {
+        return "Dentista".equals(u.get("role"));
+    }
+
+    public void requireDentistOrAdmin(Map<String, Object> u) {
+        if (!admin(u) && !dentist(u))
+            throw new ApiException("Acesso exclusivo da administradora ou de dentistas.", 403);
+    }
+
     public void requireAdmin(Map<String, Object> u) {
         if (!admin(u))
             throw new ApiException("Acesso exclusivo da administradora.", 403);
@@ -175,6 +184,7 @@ public class AuthService {
         Map<String, Object> user = repo.userById(id);
         if (user == null)
             throw new ApiException("Usuário não encontrado.", 404);
+        String previousEmail = Objects.toString(user.get("email"), "");
         String name = text(b, "name"), email = normalizedEmail(b), role = text(b, "role");
         validateManagedUser(name, email, role);
         String status = text(b, "status");
@@ -192,7 +202,7 @@ public class AuthService {
             validatePassword(password);
             user.put("password", encode(password));
         }
-        repo.updateUser(user);
+        repo.updateUser(user, previousEmail);
         return publicUser(user);
     }
 
@@ -267,7 +277,7 @@ public class AuthService {
             throw new ApiException("Informe um nome entre 3 e 150 caracteres.");
         if (email.length() > 254 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))
             throw new ApiException("Informe um e-mail válido.");
-        if (!List.of("Administrador", "Secretária").contains(role))
+        if (!List.of("Administrador", "Secretária", "Dentista").contains(role))
             throw new ApiException("Selecione um perfil válido.");
     }
 

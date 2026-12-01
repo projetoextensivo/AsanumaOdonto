@@ -88,18 +88,20 @@ public class ClinicController {
     }
 
     @PutMapping("/settings")
-    public Object settings(@RequestBody Map<String, Object> b) {
-        return clinic.saveSettings(b);
+    public Object settings(@RequestBody Map<String, Object> b, HttpServletRequest r) {
+        return clinic.saveSettings(b, auth.current(r));
     }
 
     @GetMapping("/{kind:patients|procedures|appointments|records}")
     public Object list(@PathVariable String kind, HttpServletRequest r) {
-        return clinic.list(kind, auth.admin(auth.current(r)));
+        return clinic.list(kind, auth.current(r));
     }
 
     @GetMapping("/{kind:patients|procedures|appointments|records}/{id}")
     public Object get(@PathVariable String kind, @PathVariable String id, HttpServletRequest r) {
-        return clinic.visible(kind, clinic.required(kind, id), auth.admin(auth.current(r)));
+        var user = auth.current(r);
+        clinic.requireReadable(kind, user);
+        return clinic.visible(kind, clinic.required(kind, id), user);
     }
 
     @PostMapping("/{kind:patients|procedures|appointments|records}")

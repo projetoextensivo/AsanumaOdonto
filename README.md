@@ -6,6 +6,7 @@ Sistema web acadêmico para apoiar a gestão de uma clínica odontológica. A ap
 
 - Autenticação por sessão, com senhas armazenadas por BCrypt.
 - Primeiro cadastro administrativo automático em banco sem usuários; cadastros seguintes recebem perfil de secretária.
+- Perfis de administradora, dentista e secretária, com permissões aplicadas pela API.
 - Gerenciamento de contas, status ativo/inativo, bloqueio por tentativas e desbloqueio administrativo.
 - Cadastro de pacientes, procedimentos, agendamentos e prontuários.
 - Controle de acesso aplicado no backend conforme o perfil.

@@ -24,7 +24,7 @@ public class SeedConfig {
                 settings.put("address", "");
                 settings.put("openTime", "08:00");
                 settings.put("closeTime", "18:00");
-                settings.put("dentists", List.of("Lucas Maximo", "Ketellyn Santos"));
+                settings.put("dentists", List.of());
                 settings.put("demo", demo);
                 repo.save("settings", settings);
                 if (demo) {

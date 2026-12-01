@@ -2,4 +2,8 @@ export const appointmentStatuses = ['Confirmada', 'Aguardando', 'Em atendimento'
 export const paymentMethods = ['Pix', 'Dinheiro', 'Cartão de crédito', 'Cartão de débito'];
 export const categoryGroup = category => ['Estética', 'Dentística', 'Ortodontia'].includes(category) ? 1 : ['Endodontia', 'Cirurgia', 'Implantes'].includes(category) ? 2 : 0;
 export const groupNames = ['Prevenção e avaliação', 'Estética e dentística', 'Cirurgia e endodontia'];
+export function needsStatusUpdate(appointment, today) {
+  return Boolean(appointment?.date && today && appointment.date < today
+    && !['Concluída', 'Cancelada'].includes(appointment.status));
+}
 export function enrichAppointments(appointments, patients, procedures) { return appointments.map(a => ({ ...a, patient: patients.find(p => p.id === a.patientId), procedure: procedures.find(p => p.id === a.procedureId) })); }

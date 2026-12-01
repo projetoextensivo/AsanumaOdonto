@@ -213,6 +213,15 @@
   background: #4d9270
 }
 
+.treatment-item.overdue {
+  background: #fff0f0;
+  color: #8d2020
+}
+
+.treatment-item.overdue:before {
+  background: #c93636
+}
+
 .treatment-item:hover {
   background: #eaf3fd
 }
@@ -232,6 +241,14 @@
 
 .treatment-item .badge {
   font-size: 14px
+}
+
+.treatment-overdue-label {
+  display: flex !important;
+  align-items: center;
+  gap: 5px;
+  color: #a32626 !important;
+  font-weight: 650
 }
 
 .history-card .card-heading {
