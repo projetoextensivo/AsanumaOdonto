@@ -100,18 +100,23 @@ public class AuthService {
         return publicUser(u);
     }
 
+    @Transactional
     public Map<String, Object> register(Map<String, Object> b, HttpServletRequest req) {
         String email = text(b, "email").toLowerCase(Locale.ROOT), password = text(b, "password");
         if (!text(b, "role").isEmpty() && !List.of("Secretária", "Recepcionista").contains(text(b, "role")))
-            throw new ApiException("O cadastro público permite apenas secretárias.", 403);
+            throw new ApiException("O perfil é definido automaticamente pelo sistema.", 403);
         if (text(b, "name").length() < 3 || !email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+") || password.length() < 8
                 || password.length() > 72 || !password.equals(text(b, "confirmPassword"))
                 || !Boolean.TRUE.equals(b.get("terms")))
             throw new ApiException("Confira nome, e-mail, senha, confirmação e aceite dos termos.");
+        // The clinic settings row serializes public signups, so only one user can be first.
+        repo.lockUserManagement();
+        boolean firstUser = repo.countUsers() == 0;
         if (repo.user(email) != null)
             throw new ApiException("Este e-mail já possui uma conta.", 409);
+        String role = firstUser ? "Administrador" : "Secretária";
         repo.addUser(new HashMap<>(Map.of("id", UUID.randomUUID().toString(), "email", email, "name", text(b, "name"),
-                "role", "Secretária", "password", encode(password))));
+                "role", role, "password", encode(password))));
         return login(b, req);
     }
 

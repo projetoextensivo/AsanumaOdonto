@@ -13,7 +13,6 @@ import org.springframework.core.io.ClassPathResource;
 public class SeedConfig {
     @Bean
     CommandLineRunner seed(ClinicRepository repo, AuthService auth, ObjectMapper mapper,
-            @Value("${clinic.admin.email}") String email, @Value("${clinic.admin.password}") String password,
             @Value("${clinic.demo}") boolean demo) {
         return args -> {
             if (repo.find("settings", "clinic") == null) {
@@ -38,12 +37,6 @@ public class SeedConfig {
                             repo.save(kind, item);
                         }
                 }
-            }
-            if (!email.isBlank() && repo.user(email.toLowerCase(Locale.ROOT)) == null) {
-                if (password.length() < 8 || password.length() > 72)
-                    throw new IllegalStateException("Defina ADMIN_PASSWORD com 8 a 72 caracteres.");
-                repo.addUser(new HashMap<>(Map.of("id", UUID.randomUUID().toString(), "name", "Administradora", "email",
-                        email.toLowerCase(Locale.ROOT), "role", "Administrador", "password", auth.encode(password))));
             }
             if (demo && repo.user("demo@asanumaodonto.com") == null)
                 repo.addUser(new HashMap<>(Map.of("id", "demo", "name", "Lucas Maximo", "email",

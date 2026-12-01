@@ -1,90 +1,63 @@
 # Backend — Asanuma Odonto
 
-API REST da aplicação, responsável por autenticação, autorização, regras de negócio e persistência. Para a visão geral e a execução integrada, consulte o [README principal](../README.md).
+API REST responsável por autenticação, autorização, regras de negócio e persistência relacional.
 
 ## Tecnologias
 
-- Java 21
-- Spring Boot 3.5.16
-- Maven
-- Spring Web e JDBC
-- H2 como banco padrão
-- BCrypt para armazenamento de senhas
+- Java 21 e Spring Boot
+- Spring Web, JDBC e Flyway
+- MySQL 8.0.19 ou superior
+- BCrypt para senhas
 
-## Executar localmente
+## Execução local
 
-Na pasta `backend/`, configure as credenciais iniciais da administradora e inicie a aplicação:
+Crie o schema `asanumaodonto` e um usuário MySQL que possa executar migrações e operações da aplicação. Na pasta `backend/`:
 
 ```bash
-export ADMIN_EMAIL="admin@exemplo.com"
-export ADMIN_PASSWORD="defina-uma-senha-segura"
+export DB_URL='jdbc:mysql://localhost:3306/asanumaodonto?useUnicode=true&characterEncoding=UTF-8&serverTimezone=America/Sao_Paulo'
+export DB_USER='asanumaodonto_app'
+export DB_PASSWORD='senha-do-banco'
 mvn spring-boot:run
 ```
 
-No PowerShell, defina as variáveis com `$env:ADMIN_EMAIL="admin@exemplo.com"` e `$env:ADMIN_PASSWORD="defina-uma-senha-segura"`. A senha deve ter de 8 a 72 caracteres.
+A API fica em `http://localhost:8080`; a verificação de saúde é `GET /api/health`. O Flyway aplica as migrações no startup.
 
-O bootstrap cria a administradora se o e-mail configurado ainda não existir. O cadastro público não permite criar administradoras. A API inicia em `http://127.0.0.1:8080`; sua verificação de saúde está em `GET /api/health`.
-
-Para iniciar pelo IntelliJ, abra `backend/pom.xml`, selecione o JDK 21 e use `backend/` como diretório de trabalho. O diretório de trabalho define onde o arquivo local do H2 será criado.
+Em uma base sem usuários e com `DEMO_MODE=false`, o primeiro cadastro público recebe o perfil de administradora; os seguintes são secretárias. Restrinja o acesso ao sistema até concluir esse cadastro. A aplicação escolhe o perfil no servidor e serializa os cadastros iniciais para impedir que duas requisições simultâneas criem administradoras adicionais. Com `DEMO_MODE=true`, a conta de demonstração já existe.
 
 ## Configuração
 
 | Variável | Padrão | Descrição |
 | --- | --- | --- |
-| `PORT` | `8080` | Porta HTTP da API. |
-| `ADMIN_EMAIL` | vazio | E-mail da administradora inicial. |
-| `ADMIN_PASSWORD` | vazio | Senha inicial, obrigatória quando se cria uma administradora. |
-| `DEMO_MODE` | `false` | Carrega dados e conta de demonstração quando habilitado. |
-| `DB_URL` | `jdbc:h2:file:./data/asanumaodonto;DB_CLOSE_ON_EXIT=FALSE` | URL JDBC do banco. |
-| `DB_USER` | `sa` | Usuário JDBC. |
-| `DB_PASSWORD` | vazio | Senha JDBC para instalação local H2. |
-| `ALLOWED_ORIGINS` | origens locais do Vite | Lista de origens CORS permitidas, separadas por vírgula. |
-| `COOKIE_SECURE` | `false` | Use `true` quando a aplicação estiver publicada com HTTPS. |
+| `PORT` | `8080` | Porta HTTP. |
+| `DB_URL` | `jdbc:mysql://localhost:3306/asanumaodonto` | URL JDBC do banco MySQL. |
+| `DB_USER` | `asanumaodonto_app` | Usuário do banco. |
+| `DB_PASSWORD` | vazio | Senha do banco; configure fora do código. |
+| `DEMO_MODE` | `false` | Habilita dados e conta de demonstração. |
+| `ALLOWED_ORIGINS` | hosts locais do Vite | Origens CORS permitidas, separadas por vírgula. |
+| `COOKIE_SECURE` | `false` | Use `true` com HTTPS. |
 
-Em uma base vazia, o modo de demonstração disponibiliza `demo@asanumaodonto.com` com a senha `Odonto@2026` e dados fictícios. Use-o somente em ambiente local descartável; não o habilite em uma instalação com dados reais.
+## Persistência e migração
 
-## Perfis e regras de acesso
+O MySQL é o datasource padrão. Migrações versionadas ficam em [`../database/migrations/`](../database/migrations/) e criam tabelas para usuários, configurações, funcionários, especialidades, pacientes, procedimentos, agendamentos e prontuários.
 
-| Perfil | Permissões principais |
-| --- | --- |
-| Administradora | Dashboard, agenda, pacientes, procedimentos, prontuários, configurações e gerenciamento de usuários. |
-| Secretária | Agenda, cadastro e edição de pacientes, agendamentos e própria conta. Não acessa procedimentos, prontuários, configurações administrativas ou exclusão de pacientes. |
+Senhas são protegidas com BCrypt. Sessões usam cookies `HttpOnly` e `SameSite=Strict`. Para produção, use HTTPS, `COOKIE_SECURE=true`, origens CORS explícitas e segredos fornecidos pelo ambiente.
 
-A API valida as permissões no servidor. O cadastro público cria somente secretárias. As respostas da secretária omitem prontuários e valores financeiros; para agendar, ela recebe apenas as opções de procedimento necessárias.
+## Perfis e rotas
 
-Após três senhas incorretas, o login fica bloqueado por cinco minutos. Administradoras podem desbloquear contas antes do prazo e marcar usuários como ativos ou inativos. Contas inativas não autenticam e a sessão é invalidada na próxima requisição autenticada; o gerenciamento também impede a remoção, desativação ou rebaixamento da última administradora ativa.
+A API verifica as permissões no servidor. A administradora acessa dashboard, procedimentos, prontuários, configurações e gestão de usuários. A secretária acessa agenda, pacientes e a própria conta; respostas omitem informações financeiras e prontuários.
 
-## Rotas principais
-
-Todas as rotas usam o prefixo `/api`.
-
-| Recurso | Rotas | Acesso |
+| Recurso | Endpoints principais | Acesso |
 | --- | --- | --- |
-| Saúde | `GET /health` | Público. |
-| Autenticação | `POST /auth/login`, `POST /auth/register`, `GET /auth/me`, `POST /auth/logout` | Login e cadastro são públicos; demais operações exigem sessão. Cadastro público cria secretária. |
-| Dados iniciais | `GET /bootstrap` | Sessão autenticada; resposta filtrada pelo perfil. |
-| Conta | `PUT /account` | Sessão autenticada; edição da própria conta. |
-| Configurações da clínica | `PUT /settings` | Administradora. |
-| Usuários | `GET/POST /users`, `PUT/DELETE /users/{id}`, `POST /users/{id}/unlock` | Administradora. |
-| Pacientes | `/patients` e `/patients/{id}` | Sessão autenticada; exclusão somente por administradora. |
-| Procedimentos | `/procedures` e `/procedures/{id}` | Administradora. |
-| Agendamentos | `/appointments` e `/appointments/{id}` | Sessão autenticada; regras de agenda verificadas pela API. |
-| Prontuários | `/records` e `/records/{id}` | Administradora. |
+| Autenticação | `POST /auth/login`, `POST /auth/register`, `GET /auth/me`, `POST /auth/logout` | Login e cadastro públicos; o primeiro cadastro é admin se não existir usuário. |
+| Configuração pública | `GET /config` | Público; informa se modo demo está habilitado. |
+| Dados iniciais | `GET /bootstrap` | Sessão autenticada. |
+| Usuários | `/users`, `/users/{id}`, `/users/{id}/unlock` | Administradora. |
+| Pacientes | `/patients` | Sessão autenticada; remoção só pela administradora. |
+| Procedimentos, prontuários e configurações | `/procedures`, `/records`, `/settings` | Administradora. |
+| Agendamentos | `/appointments` | Sessão autenticada. |
 
-Coleções de negócio suportam operações CRUD conforme o perfil. As respostas de erro seguem o formato `{ "message": "..." }`: `401` para sessão ausente ou credencial inválida, `403` para falta de permissão ou conta inativa, `404` para registro inexistente, `409` para conflito e `423` durante bloqueio temporário.
-
-## Persistência e segurança
-
-O H2 local é criado por padrão em `backend/data/asanumaodonto.mv.db`. `DB_URL`, `DB_USER` e `DB_PASSWORD` permitem configurar outra conexão JDBC. O schema é inicializado em `src/main/resources/schema.sql`; os registros de domínio ficam em JSON na tabela `clinic_entities`, e as contas ficam em `clinic_users`. O schema adiciona as colunas de situação e bloqueio de login de forma idempotente.
-
-Senhas são armazenadas com BCrypt. A sessão usa cookie `HttpOnly` e `SameSite=Strict`; o prazo é de 12 horas sem a opção “Lembrar de mim” e de 7 dias quando ela está ativa. Escritas passam por validação de origem; CORS com credenciais exige origens explícitas. Em produção, use HTTPS, habilite `COOKIE_SECURE=true`, configure `ALLOWED_ORIGINS` com os hosts reais e mantenha credenciais fora do repositório.
-
-Não existe migração automática dos dados da antiga demonstração Node/SQLite para o H2. Para fazer backup do arquivo H2, pare a API antes de copiá-lo.
+Após três senhas incorretas, a conta fica bloqueada por cinco minutos. Administradoras podem desbloquear usuários, ativar ou inativar contas e o backend invalida sessões de contas inativas na próxima requisição autenticada.
 
 ## Testes
 
-Execute os testes de integração com Maven na pasta `backend/`:
-
-```bash
-mvn test
-```
+Execute `mvn test` nesta pasta.

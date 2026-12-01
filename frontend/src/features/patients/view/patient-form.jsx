@@ -11,6 +11,7 @@ export function PatientForm({ patient, onSave, onCancel }) {
             <Field label="E-mail" name="email" type="email" defaultValue={patient?.email} placeholder="paciente@email.com" autoComplete="email" required />
             <Field label="Data de nascimento" name="birthDate" type="date" defaultValue={patient?.birthDate} required />
             <Field label="CPF" name="cpf" defaultValue={patient?.cpf} placeholder="000.000.000-00" inputMode="numeric" maxLength={14} autoComplete="off" required />
+            <Field label="Convênio" name="insurance" defaultValue={patient?.insurance} placeholder="Nome do convênio (opcional)" maxLength={120} />
             <Field label="Status" name="status"><select id="status" name="status" defaultValue={patient?.status || 'Ativo'}>{['Ativo', 'Em tratamento', 'Retorno', 'Inativo'].map(status => <option key={status}>{status}</option>)}</select></Field>
         </div>
         <Field label="Alergias" name="allergies" defaultValue={patient?.allergies} placeholder="Informe alergias conhecidas" />
