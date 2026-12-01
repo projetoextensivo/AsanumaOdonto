@@ -3,6 +3,7 @@ package br.com.asanumaodonto.api;
 import java.util.*;
 import br.com.asanumaodonto.service.*;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,15 +12,22 @@ import org.springframework.web.bind.annotation.*;
 public class ClinicController {
     private final AuthService auth;
     private final ClinicService clinic;
+    private final boolean demoMode;
 
-    public ClinicController(AuthService auth, ClinicService clinic) {
+    public ClinicController(AuthService auth, ClinicService clinic, @Value("${clinic.demo}") boolean demoMode) {
         this.auth = auth;
         this.clinic = clinic;
+        this.demoMode = demoMode;
     }
 
     @GetMapping("/health")
     public Object health() {
         return Map.of("ok", true);
+    }
+
+    @GetMapping("/config")
+    public Object publicConfig() {
+        return Map.of("demoMode", demoMode);
     }
 
     @PostMapping("/auth/login")

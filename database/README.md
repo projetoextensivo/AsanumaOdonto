@@ -1,24 +1,24 @@
 # Banco de dados — Asanuma Odonto
 
-Este diretório reúne materiais acadêmicos de modelagem e um script SQL de uma versão inicial do projeto. Ele documenta a evolução do modelo, mas não é o schema aplicado pela API atual.
+Este diretório reúne o schema aplicado pela API, modelagens e materiais SQL legados.
 
 ## Conteúdo
 
 | Caminho | Descrição |
 | --- | --- |
-| `modelagens/modeloBD.mwb` | Arquivo editável do modelo no MySQL Workbench. |
-| `modelagens/modelagemV1.pdf` | Exportação em PDF da modelagem inicial. |
-| `modelagens/v1.png` | Imagem da modelagem inicial. |
-| `scripts/clinica_odonto.sql` | Script MySQL de uma versão anterior do modelo. |
+| `migrations/V1__create_relational_schema.sql` | Migração Flyway do schema relacional. |
+| `modelagens/modelagemV1.pdf` | Modelagem acadêmica inicial usada como referência. |
+| `modelagens/modelagemRelacionalV2.pdf` | Diagrama relacional alinhado às tabelas atuais do backend. |
+| `modelagens/modelagemRelacionalV2.png` | Prévia do diagrama V2. |
+| `modelagens/modelagemRelacionalV2.dot` | Fonte Graphviz do diagrama. |
+| `scripts/clinica_odonto.sql` | Script MySQL do modelo inicial; não é aplicado pelo backend. |
 
-## Banco usado pela aplicação
+## Banco da aplicação
 
-O backend atual usa H2 por padrão. Seu schema está em [`backend/src/main/resources/schema.sql`](../backend/src/main/resources/schema.sql) e é inicializado pela aplicação Spring Boot. A tabela `clinic_entities` armazena registros de domínio em JSON; `clinic_users` mantém as contas e dados de autenticação.
+O backend usa MySQL e Flyway. Antes de iniciar, crie o schema e usuário MySQL; as migrações em `migrations/` criam e versionam as tabelas relacionais. O banco contém usuários e credenciais, configurações, funcionários/dentistas, especialidades, pacientes, procedimentos, agendamentos e prontuários, com chaves estrangeiras e índices.
 
-O SQL deste diretório não é executado pelo backend e não há migração automática entre ele e o H2. Não aplique esse script para preparar a instalação atual nem espere que seus registros sejam importados pela aplicação.
+A migração V1 inclui convênio do paciente, relações entre consulta, paciente, procedimento e dentista, restrições de valores/duração e campos de bloqueio de login. A modelagem V2 descreve esse schema.
 
-## Sobre o script MySQL legado
+## SQL legado
 
-`clinica_odonto.sql` cria um banco chamado `clinica_odonto`, mas a instrução seguinte tenta selecionar `clinia_odonto`. Essa divergência impede a execução direta do script. Além disso, as tabelas e colunas representam o modelo inicial e não correspondem ao schema atual do backend.
-
-Se for necessário usar esse material em uma atividade acadêmica com MySQL, revise e corrija o script antes de executá-lo, sempre em uma base descartável. Ele não deve ser usado com dados reais da clínica.
+`clinica_odonto.sql` descreve o modelo inicial, não o schema da API. Ele contém uma divergência entre `clinica_odonto` e `clinia_odonto`; não o use para preparar o banco atual.

@@ -124,7 +124,8 @@ public class ClinicService {
                         "A data de nascimento não pode estar no futuro.");
                 need(List.of("Ativo", "Inativo", "Em tratamento", "Retorno").contains(text(b, "status")),
                         "Status inválido.");
-                for (String k : List.of("name", "phone", "email", "status", "birthDate", "cpf", "allergies", "notes"))
+                need(text(b, "insurance").length() <= 120, "O convênio deve ter no máximo 120 caracteres.");
+                for (String k : List.of("name", "phone", "email", "status", "birthDate", "cpf", "insurance", "allergies", "notes"))
                     out.put(k, text(b, k));
             }
             case "procedures" -> {

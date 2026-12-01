@@ -42,7 +42,8 @@ public class WebConfig implements WebMvcConfigurer {
                         throw new ApiException("Origem não autorizada.", 403);
                 }
                 String p = req.getRequestURI();
-                if (p.equals("/api/health") || p.equals("/api/auth/login") || p.equals("/api/auth/register"))
+                if (p.equals("/api/health") || p.equals("/api/config") || p.equals("/api/auth/login")
+                        || p.equals("/api/auth/register"))
                     return true;
                 var user = auth.current(req);
                 if (p.startsWith("/api/users") || p.startsWith("/api/procedures") || p.startsWith("/api/records")
